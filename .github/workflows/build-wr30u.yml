@@ -523,12 +523,18 @@ jobs:
           [ "$fail" -eq 0 ]
           find bin/targets \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' \) -exec ls -lh {} \;
 
+      - name: B-stage static check (closed minimal only)
+        if: matrix.target == 'immortalwrt-25.12-closed' && inputs.with_accel == false
+        working-directory: openwrt
+        run: bash .cloudbuilder/common/b-stage-check.sh post 2>&1 | tee -a build.log
+
       # 成品改名：短名 <固件>-wr30u-<布局>-<日期>-sysupgrade.bin / -initramfs-*，manifest 同前缀
       # （原名 mediatek-filogic-xiaomi_mi-router-... 太长且底座名开头易混淆；custom 构建带分支名）
       - name: Rename firmware files
         run: |
           FW="${{ steps.fw.outputs.fw_label }}"
           BASE="$FW-wr30u-${{ steps.fw.outputs.layout }}-$(date +%Y%m%d)"
+          if [ "$FW" = "immortalwrt-25.12-closed" ] && [ "$WITH_ACCEL" != "true" ]; then BASE="WR30U-ImmortalWrt-25.12-Closed-B-EXPERIMENTAL-$(date +%Y%m%d)"; fi
           [ -n "${{ inputs.custom_branch }}" ] && [ "${{ inputs.target }}" != "all" ] && BASE="$BASE-${{ steps.fw.outputs.branch_slug }}"
           find openwrt/bin/targets -type f \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) | while read -r f; do
             dir=$(dirname "$f"); base=$(basename "$f")
