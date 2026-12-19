@@ -44,7 +44,7 @@ for ff in feeds.conf feeds.conf.default; do
   [ -f "$ff" ] || continue
   while read -r ftype fname _; do
     case "$ftype" in
-      src-git|src-git-full) ok "feeds $ff: $fname=$ftype（合法）" ;;
+      src-git|src-git-full|src-link|src-cpy|src-svn|src-hg|src-bzr|src-darcs) ok "feeds $ff: $fname=$ftype（合法）" ;;
       src-*) bad "feeds $ff: $fname 未知类型 $ftype" ;;
     esac
   done < <(grep -E '^src-' "$ff" || true)
@@ -76,7 +76,7 @@ grep -q "flow_offloading='0'" files/etc/uci-defaults/96-b-stage-no-accel 2>/dev/
   || bad "运行时禁用 flow_offloading 未写入"
 
 if [ "$MODE" = post ]; then
-  ROOT=$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)
+  ROOT=$(find build_dir -maxdepth 3 -type d -name 'root-mediatek' 2>/dev/null | head -1); [ -n "$ROOT" ] || ROOT=$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)
   echo "B-CHECK rootfs=$ROOT"
   [ -n "$ROOT" ] || bad "rootfs 未找到"
   if [ -n "$ROOT" ]; then
@@ -115,8 +115,9 @@ if [ "$MODE" = post ]; then
   fi
   MAN=$(find bin/targets -name '*.manifest' ! -name Packages.manifest ! -path '*/packages/*' | head -1)
   echo "B-CHECK manifest=$MAN"
+  [ -n "$MAN" ] || bad "manifest 未找到"
   for p in kmod-mt_wifi kmod-conninfra switch datconf wifi-dats; do
-    grep -q "^$p - " "$MAN" && ok "manifest 含 $p" || bad "manifest 缺 $p"
+    [ -n "$MAN" ] && grep -q "^$p - " "$MAN" && ok "manifest 含 $p" || bad "manifest 缺 $p"
   done
   for p in kmod-mediatek_hnat kmod-warp kmod-nft-offload; do
     grep -q "^$p - " "$MAN" && echo "B-CHECK manifest 依赖件 $p 存在（允许，运行时禁用）" || echo "B-CHECK manifest 无 $p"
