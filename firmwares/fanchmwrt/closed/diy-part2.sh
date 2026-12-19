@@ -23,6 +23,15 @@ fi
 # 写死指向审计设置页（admin/fwx_internet_record/base_setting），点击即跳
 # 设置；在线 APP 列表实际位于仪表板“正在访问”区，改为页内锚点定位。
 # 上游修复后此修正自动跳过；找不到仪表板文件则报错停编，不静默放行。
+if ! is_on "$WITH_FEATURE"; then
+  # R1 feature 关：fwx/shortcut-fe 任何一件 =y 都算没关掉，直接失败
+  if grep -qE '^CONFIG_PACKAGE_[A-Za-z0-9_-]*(fwx|shortcut-fe)[A-Za-z0-9_-]*=y' .config; then
+    echo "ERROR: feature off 但 fwx/shortcut-fe 仍被选中:" >&2
+    grep -E '^CONFIG_PACKAGE_[A-Za-z0-9_-]*(fwx|shortcut-fe)[A-Za-z0-9_-]*=y' .config >&2
+    exit 1
+  fi
+  echo "feature off: fwx/shortcut-fe 已确认未选中，跳过仪表板修正"
+else
 DASH=$(find -L package -path '*fwx_dashboard/dashboard.htm' -print -quit)
 [ -n "$DASH" ] || { echo "ERROR: 未找到 fwx 仪表板文件" >&2; exit 1; }
 if grep -q 'fwx_internet_record/base_setting' "$DASH"; then
@@ -34,6 +43,7 @@ else
   echo "fwx 在线APP 链接无需修正（上游可能已修复）: $DASH"
 fi
 echo "fwx 断言通过"
+fi
 
 # R1最小闭源: userspace闭包断言 + flow_offload运行时关死
 for s in CONFIG_PACKAGE_kmod-conninfra CONFIG_PACKAGE_switch CONFIG_PACKAGE_mii_mgr CONFIG_PACKAGE_regs CONFIG_PACKAGE_datconf CONFIG_PACKAGE_wifi-dats CONFIG_PACKAGE_ucode-mod-datconf CONFIG_PACKAGE_ucode-mod-l1parser CONFIG_PACKAGE_iwinfo-ucode CONFIG_PACKAGE_mtwifi-cfg-ucode; do

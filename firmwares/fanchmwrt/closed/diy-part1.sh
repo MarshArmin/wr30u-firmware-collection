@@ -69,6 +69,44 @@ if is_on "$WITH_FEATURE"; then
 
 else
   echo "可选 feature: off（不启用 fwx）"
+  # R1: apply-options 只写了核心三件 =n，feed 里 luci-app-fwx-* 不在
+  # config 里、循环枚举不到，上游 DEFAULT_PACKAGES/包内 DEFAULT:=y
+  # 会在 defconfig 把 fwx/shortcut-fe 重新选上。feature 关时必须：
+  # ①枚举 feed 全部 fwx/fanchm 包逐个写 not-set（含 DEFAULT 符号）；
+  # ②从 target DEFAULT_PACKAGES 剥掉 fwx 相关 token；
+  # ③剥 package/fcm 与 feed fwx 包 Makefile 的 DEFAULT:=y（主题除外）。
+  . "$(dirname "$0")/../../../common/lib.sh"
+  for pkg in fwxd kmod-fwx kmod-shortcut-fe libfwx_common; do
+    set_sym "CONFIG_PACKAGE_$pkg" n
+    set_sym "CONFIG_DEFAULT_$pkg" n
+  done
+  while IFS= read -r mk; do
+    pkg_name="$(basename "$(dirname "$mk")")"
+    case "$pkg_name" in
+      *fwx*|*fanchm*)
+        [ "$pkg_name" = "luci-theme-fanchmwrt" ] && continue
+        set_sym "CONFIG_PACKAGE_$pkg_name" n
+        set_sym "CONFIG_DEFAULT_$pkg_name" n
+        echo "feature off 已关: $pkg_name"
+        ;;
+    esac
+  done < <(find -L package/feeds/fanchmwrt -maxdepth 2 -name Makefile 2>/dev/null)
+  for f in target/linux/mediatek/Makefile target/linux/mediatek/image/*.mk; do
+    [ -f "$f" ] || continue
+    if grep -qE 'fwx|shortcut-fe' "$f"; then
+      sed -i -E 's/[[:space:]]+(luci-app-fwx-[A-Za-z0-9_-]+|luci-i18n-fwx-[A-Za-z0-9_-]+|fwxd|kmod-fwx|kmod-shortcut-fe|libfwx_common)([[:space:]]|$)/ /g' "$f"
+      echo "已从 $f 的 DEFAULT_PACKAGES 剥 fwx token"
+    fi
+  done
+  for mk in package/fcm/fwx/Makefile package/fcm/fwxd/Makefile \
+            package/fcm/libfwx_common/Makefile package/fcm/shortcut-fe/Makefile; do
+    [ -f "$mk" ] && sed -i '/^[[:space:]]*DEFAULT[[:space:]]*:=/d' "$mk"
+  done
+  while IFS= read -r mk; do
+    case "$mk" in *luci-theme-fanchmwrt*) continue;; esac
+    sed -i '/^[[:space:]]*DEFAULT[[:space:]]*:=/d' "$mk"
+  done < <(find -L package/feeds/fanchmwrt -maxdepth 2 -name Makefile 2>/dev/null | grep -E 'fwx|fanchm' || true)
+  rm -rf tmp/.packageinfo tmp/info 2>/dev/null || true
 fi
 
 # --- 断言：关键包 Makefile 必须存在（确保关键包被选中）---
