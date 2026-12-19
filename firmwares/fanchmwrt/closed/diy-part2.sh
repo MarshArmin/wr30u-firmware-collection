@@ -26,8 +26,8 @@ fi
 DASH=$(find -L package -path '*fwx_dashboard/dashboard.htm' -print -quit)
 [ -n "$DASH" ] || { echo "ERROR: 未找到 fwx 仪表板文件" >&2; exit 1; }
 if grep -q 'fwx_internet_record/base_setting' "$DASH"; then
-  sed -i 's|admin/fwx_internet_record/base_setting|#active-app-card|g' "$DASH"
-  grep -q '#active-app-card' "$DASH" || \
+  sed -i "s|<%=url('admin/fwx_internet_record/base_setting')%>|#active-app-card|g; s|admin/fwx_internet_record/base_setting|#active-app-card|g" "$DASH"
+  grep -q 'href="#active-app-card"' "$DASH" && ! grep -q "url('#active-app-card')" "$DASH" || \
     { echo "ERROR: 在线APP 链接修正未生效" >&2; exit 1; }
   echo "fwx 在线APP 链接已修正: $DASH"
 else
