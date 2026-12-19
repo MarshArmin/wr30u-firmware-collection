@@ -529,6 +529,7 @@ jobs:
         run: |
           FW="${{ steps.fw.outputs.fw_label }}"
           BASE="$FW-wr30u-${{ steps.fw.outputs.layout }}-$(date +%Y%m%d)"
+          case "$FW" in fanchmwrt-closed|x-wrt-closed|openwrt-closed) [ "$WITH_ACCEL" != "true" ] && BASE="WR30U-$FW-R1-EXPERIMENTAL-$(date +%Y%m%d)";; esac
           [ -n "${{ inputs.custom_branch }}" ] && [ "${{ inputs.target }}" != "all" ] && BASE="$BASE-${{ steps.fw.outputs.branch_slug }}"
           find openwrt/bin/targets -type f \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) | while read -r f; do
             dir=$(dirname "$f"); base=$(basename "$f")
