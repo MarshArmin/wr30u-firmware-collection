@@ -435,7 +435,7 @@ jobs:
             echo "Nikki/adblock 均关，initramfs 已是精简版，跳过重编"; exit 0
           fi
           set -o pipefail
-          find bin/targets -type f \( -name '*wr30u*sysupgrade*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) -print0 \
+          find bin/targets -type f \( -iname '*wr30u*sysupgrade*' -o \( -iname '*.manifest' ! -iname 'Packages.manifest' ! -path '*/packages/*' \) \) -print0 \
             | tar --null -cf /tmp/full-out.tar -T -
           tar -tf /tmp/full-out.tar
           # OpenWrt 源码根没有 scripts/config 可执行文件（那是目录），
@@ -461,10 +461,10 @@ jobs:
                 echo "ERROR: 精简 initramfs 仍含 $p（$MANIFEST）" >&2; exit 1
               fi
             done
-          done < <(find bin/targets -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*')
+          done < <(find bin/targets -iname '*.manifest' ! -iname 'Packages.manifest' ! -path '*/packages/*')
           echo "精简 initramfs 断言通过：无 Nikki/adblock"
-          find bin/targets -name '*wr30u*initramfs*' -exec ls -lh {} \;
-          find bin/targets -type f \( -name '*wr30u*sysupgrade*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) -delete
+          find bin/targets -iname '*wr30u*initramfs*' -exec ls -lh {} \;
+          find bin/targets -type f \( -iname '*wr30u*sysupgrade*' -o \( -iname '*.manifest' ! -iname 'Packages.manifest' ! -path '*/packages/*' \) \) -delete
           tar -xf /tmp/full-out.tar
           rm -f /tmp/full-out.tar
           echo "完整版 sysupgrade/manifest 已恢复，initramfs 为精简版"
@@ -521,7 +521,7 @@ jobs:
             grep -q "^$p - " "$MANIFEST" && echo "WARN: manifest 仍有 $p（依赖带入，开关已关）"
           done
           [ "$fail" -eq 0 ]
-          find bin/targets \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' \) -exec ls -lh {} \;
+          find bin/targets \( -iname '*wr30u*sysupgrade*' -o -iname '*wr30u*initramfs*' \) -exec ls -lh {} \;
 
       - name: B-stage static check (closed minimal only)
         if: matrix.target == 'immortalwrt-25.12-closed' && inputs.with_accel == false
@@ -536,9 +536,9 @@ jobs:
           BASE="$FW-wr30u-${{ steps.fw.outputs.layout }}-$(date +%Y%m%d)"
           if [ "$FW" = "immortalwrt-25.12-closed" ] && [ "$WITH_ACCEL" != "true" ]; then BASE="WR30U-ImmortalWrt-25.12-Closed-B-EXPERIMENTAL-$(date +%Y%m%d)"; fi
           [ -n "${{ inputs.custom_branch }}" ] && [ "${{ inputs.target }}" != "all" ] && BASE="$BASE-${{ steps.fw.outputs.branch_slug }}"
-          find openwrt/bin/targets -type f \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) | while read -r f; do
+          find openwrt/bin/targets -type f \( -iname '*wr30u*sysupgrade*' -o -iname '*wr30u*initramfs*' -o \( -iname '*.manifest' ! -iname 'Packages.manifest' ! -path '*/packages/*' \) \) | while read -r f; do
             dir=$(dirname "$f"); base=$(basename "$f")
-            case "$base" in
+            case "$(printf %s "$base" | tr '[:upper:]' '[:lower:]')" in
               *sysupgrade*) new="$BASE-sysupgrade.bin" ;;
               *initramfs-factory.ubi) new="$BASE-initramfs-factory.ubi" ;;
               *initramfs-kernel.bin)  new="$BASE-initramfs-kernel.bin" ;;
@@ -550,7 +550,7 @@ jobs:
               mv "$f" "$dir/$new"; echo "$base -> $new"
             fi
           done
-          find openwrt/bin/targets -type f \( -name '*wr30u*sysupgrade*' -o -name '*wr30u*initramfs*' -o \( -name '*.manifest' ! -name 'Packages.manifest' ! -path '*/packages/*' \) \) -exec ls -lh {} \;
+          find openwrt/bin/targets -type f \( -iname '*wr30u*sysupgrade*' -o -iname '*wr30u*initramfs*' -o \( -iname '*.manifest' ! -iname 'Packages.manifest' ! -path '*/packages/*' \) \) -exec ls -lh {} \;
 
       # 只生成本套版本/更新/文件数据和 meta，publish job 合并为三段 Release
       - name: Prepare release section
