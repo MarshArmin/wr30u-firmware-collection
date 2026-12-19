@@ -15,12 +15,12 @@ echo "=== B阶段检查 mode=$MODE ==="
 dev=$(grep -E '^CONFIG_TARGET_DEVICE_.*wr30u.*=y' .config || true)
 [ "$dev" = "CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_xiaomi_mi-router-wr30u-stock=y" ] \
   && ok "device=$dev" || bad "device 异常: $dev"
-# 闭源必需件必须在
+# 闭源必需件必须 =y 进 rootfs；=m 只编独立包、不进固件，B 模式不放行
 for s in CONFIG_PACKAGE_kmod-mt_wifi CONFIG_PACKAGE_kmod-conninfra \
          CONFIG_PACKAGE_switch CONFIG_PACKAGE_mii_mgr CONFIG_PACKAGE_regs \
          CONFIG_PACKAGE_datconf CONFIG_PACKAGE_wifi-dats \
          CONFIG_PACKAGE_mtwifi-cfg-ucode CONFIG_PACKAGE_ucode-mod-datconf; do
-  [ "$(cfg $s)" = "$s=y" ] && ok "$s=y" || bad "$s 实际=$(cfg $s)"
+  [ "$(cfg $s)" = "$s=y" ] && ok "$s=y" || bad "$s 实际=$(cfg $s)（必须 =y，=m 不进 rootfs）"
 done
 # HNAT/WARP 是 mt_wifi 包级硬依赖（Makefile +kmod-mediatek_hnat +kmod-warp），
 # defconfig 必回选 =y，包层面关不掉；B阶段靠 uci-defaults 运行时禁用（下方验内容）。
