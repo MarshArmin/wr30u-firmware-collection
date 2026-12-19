@@ -14,6 +14,24 @@ if is_on "$WITH_ACCEL"; then
     CONFIG_PACKAGE_adblock-fast CONFIG_PACKAGE_luci-app-adblock-fast \
     CONFIG_PACKAGE_kmod-warp CONFIG_PACKAGE_luci-app-turboacc-mtk
 else
+  echo "B阶段最小闭源：回选闭源必需件为 =y（=m 不进 rootfs，不能放行）"
+  # apply-options 在 accel 关时把 HNAT/WARP 写 =n，mt_wifi 对二者是包级硬依赖，
+  # defconfig 遂把 mt_wifi/conninfra 及用户态件整体降为 =m（只编独立包、不进固件）。
+  # B 阶段要的是驱动在 rootfs 内、加速运行时禁用，故回选依赖与必需件 =y 后重跑
+  # defconfig；TurboACC/natflow 等加速应用仍保持关闭。
+  for s in CONFIG_PACKAGE_kmod-mediatek_hnat CONFIG_PACKAGE_kmod-warp \
+           CONFIG_PACKAGE_kmod-mt_wifi CONFIG_PACKAGE_kmod-conninfra \
+           CONFIG_PACKAGE_switch CONFIG_PACKAGE_mii_mgr CONFIG_PACKAGE_regs \
+           CONFIG_PACKAGE_datconf CONFIG_PACKAGE_wifi-dats \
+           CONFIG_PACKAGE_mtwifi-cfg-ucode CONFIG_PACKAGE_ucode-mod-datconf; do
+    set_sym "$s" y
+  done
+  for s in CONFIG_PACKAGE_luci-app-turboacc-mtk CONFIG_PACKAGE_kmod-natflow \
+           CONFIG_PACKAGE_kmod-shortcut-fe CONFIG_PACKAGE_kmod-fwx \
+           CONFIG_PACKAGE_kmod-nft-offload; do
+    set_sym "$s" n
+  done
+  make defconfig
   echo "B阶段最小闭源：注入诊断脚本与防加速首次启动修正"
   mkdir -p files/usr/sbin files/etc/uci-defaults
   cp "$COMMON/b-stage-diag.sh" files/usr/sbin/wr30u-diag
