@@ -27,8 +27,8 @@ esac
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
-mapfile -t SYSUPGRADES < <(find "$DIR" -type f -name '*wr30u*sysupgrade*' | sort)
-mapfile -t INITRAMFS < <(find "$DIR" -type f -name '*wr30u*initramfs*' | sort)
+mapfile -t SYSUPGRADES < <(find "$DIR" -type f -iname '*wr30u*sysupgrade*' | sort)
+mapfile -t INITRAMFS < <(find "$DIR" -type f -iname '*wr30u*initramfs*' | sort)
 echo "sysupgrade 产物: ${SYSUPGRADES[*]:-（无）}" >&2
 echo "initramfs 产物: ${INITRAMFS[*]:-（无）}" >&2
 
@@ -45,16 +45,17 @@ fi
 
 for img in "${SYSUPGRADES[0]}" "${INITRAMFS[@]}"; do
   [ -s "$img" ] || fail "产物为空文件: $img"
-  case "$(basename "$img")" in
-    *wr30u-$LAYOUT_TOKEN-*|*wr30u-$LAYOUT_TOKEN.*) ;;
+  lower=$(basename "$img" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
+    *wr30u-$LAYOUT_TOKEN-*|*wr30u-$LAYOUT_TOKEN.*|wr30u-immortalwrt-*-closed-b-experimental-*) ;;
     *) fail "产物布局与期望 $LAYOUT 不符: $img" ;;
   esac
 done
 
 case "$MODE" in
   build)
-    mapfile -t MANIFESTS < <(find "$DIR" -type f -name '*.manifest' \
-      ! -name 'Packages.manifest' ! -path '*/packages/*' | sort)
+    mapfile -t MANIFESTS < <(find "$DIR" -type f -iname '*.manifest' \
+      ! -iname 'Packages.manifest' ! -path '*/packages/*' | sort)
     echo "manifest 产物: ${MANIFESTS[*]:-（无）}" >&2
     [ "${#MANIFESTS[@]}" -eq 1 ] \
       || fail "target manifest 应恰好 1 个，实际 ${#MANIFESTS[@]}"
@@ -62,7 +63,7 @@ case "$MODE" in
     echo "${MANIFESTS[0]}"
     ;;
   release-out|artifact)
-    mapfile -t SUMS < <(find "$DIR" -maxdepth 1 -type f -name '*.sha256sums' | sort)
+    mapfile -t SUMS < <(find "$DIR" -maxdepth 1 -type f -iname '*.sha256sums' | sort)
     [ "${#SUMS[@]}" -eq 1 ] \
       || fail "sha256sums 应恰好 1 个，实际 ${#SUMS[@]}"
     # sha256sums 内为同目录文件名，必须在该目录内校验

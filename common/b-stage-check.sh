@@ -113,7 +113,7 @@ if [ "$MODE" = post ]; then
     [ -z "$en2" ] && ok "rootfs 无启用 flow_offloading 的首次启动引用" || bad "rootfs 首次启动脚本启用 flow_offloading: $en2"
     [ -x "$ROOT/usr/sbin/wr30u-diag" ] && ok "rootfs 含 wr30u-diag" || bad "rootfs 缺 wr30u-diag"
   fi
-  MAN=$(find bin/targets -name '*.manifest' ! -name Packages.manifest ! -path '*/packages/*' | head -1)
+  MAN=$(find bin/targets -iname '*.manifest' ! -iname Packages.manifest ! -path '*/packages/*' | head -1)
   echo "B-CHECK manifest=$MAN"
   [ -n "$MAN" ] || bad "manifest 未找到"
   for p in kmod-mt_wifi kmod-conninfra switch datconf wifi-dats; do
