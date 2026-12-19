@@ -1,0 +1,35 @@
+name: cleanup records
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete firmware releases, tags and old runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SELF_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          keep="wr30u-uboot-20261218-1456 toolchain-cache"
+          for tag in $(gh api "repos/$REPO/releases?per_page=100" --jq '.[].tag_name'); do
+            case " $keep " in *" $tag "*) echo "keep release $tag"; continue;; esac
+            echo "delete release+tag $tag"
+            gh release delete "$tag" --repo "$REPO" --yes --cleanup-tag
+          done
+          for tag in $(gh api "repos/$REPO/tags?per_page=100" --jq '.[].name'); do
+            case " $keep " in *" $tag "*) echo "keep tag $tag"; continue;; esac
+            echo "delete stray tag $tag"
+            gh api -X DELETE "repos/$REPO/git/refs/tags/$tag" || true
+          done
+          for id in $(gh api "repos/$REPO/actions/runs?per_page=100" --jq '.workflow_runs[].id'); do
+            [ "$id" = "$SELF_RUN" ] && continue
+            echo "delete run $id"
+            gh api -X DELETE "repos/$REPO/actions/runs/$id" || true
+          done
+          echo "remaining releases:"; gh release list --repo "$REPO"
+          echo "remaining runs:"; gh run list --repo "$REPO" --limit 10
