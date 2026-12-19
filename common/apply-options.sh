@@ -59,8 +59,8 @@ fi
 
 # 特色：fwx（fanchmwrt 官方原生）。关了不启用（diy-part1 跳过），符号写 =n
 if [ "$FW" = "fanchmwrt" ] && ! is_on "$WITH_FEATURE"; then
-  apply_feature feature off fwxd kmod-fwx kmod-shortcut-fe luci-theme-fanchmwrt
-  for s in $(grep -oE '^CONFIG_PACKAGE_luci-app-fwx-[A-Za-z0-9_-]+' .config | sort -u); do
+  apply_feature feature off fwxd kmod-fwx kmod-shortcut-fe libfwx_common luci-theme-fanchmwrt
+  for s in $(grep -oE '^CONFIG_PACKAGE_(luci-app-fwx|luci-i18n-fwx)-[A-Za-z0-9_-]+' .config | sort -u); do
     set_sym "$s" n
   done
 else
