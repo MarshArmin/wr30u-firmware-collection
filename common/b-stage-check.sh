@@ -34,6 +34,19 @@ for s in CONFIG_PACKAGE_luci-app-turboacc-mtk CONFIG_PACKAGE_kmod-natflow \
   [ "$(cfg $s)" = "$s=y" ] && bad "$s 仍 =y（B阶段必须关）" || ok "$s 未选中 ($(cfg $s))"
 done
 grep -qiE '^CONFIG_PACKAGE_kmod-.*wed.*=y' .config && bad "WED 相关包仍选中: $(grep -iE '^CONFIG_PACKAGE_kmod-.*wed.*=y' .config)" || ok "WED 未选中"
+# feeds 类型：src-git 与 src-git-full 均为 scripts/feeds 合法类型（后者全历史克隆），
+# 不得把 src-git-full 判 FAIL。workflow 顺序是先 feeds update/install、后 diy-part1，
+# diy-part1 里再把 src-git 转 src-git-full 已晚于克隆、对本轮已装 feeds 无效，
+# 故此处只记录实际形态，未知 src-* 类型才 FAIL。
+for ff in feeds.conf feeds.conf.default; do
+  [ -f "$ff" ] || continue
+  while read -r ftype fname _; do
+    case "$ftype" in
+      src-git|src-git-full) ok "feeds $ff: $fname=$ftype（合法）" ;;
+      src-*) bad "feeds $ff: $fname 未知类型 $ftype" ;;
+    esac
+  done < <(grep -E '^src-' "$ff" || true)
+done
 # DTS/recipe/board.d/默认IP：pre 时机在内核补丁应用前且 recipe/board 串形与
 # compatible 串不同，pre 查必误报；统一推迟到 post（编译后源码+rootfs 实查）。
 if [ "$MODE" = post ]; then
