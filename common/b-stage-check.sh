@@ -23,14 +23,16 @@ for s in CONFIG_PACKAGE_kmod-mt_wifi CONFIG_PACKAGE_kmod-conninfra \
   [ "$(cfg $s)" = "$s=y" ] && ok "$s=y" || bad "$s 实际=$(cfg $s)（必须 =y，=m 不进 rootfs）"
 done
 # HNAT/WARP 是 mt_wifi 包级硬依赖（Makefile +kmod-mediatek_hnat +kmod-warp），
-# defconfig 必回选 =y，包层面关不掉；B阶段靠 uci-defaults 运行时禁用（下方验内容）。
-for s in CONFIG_PACKAGE_kmod-mediatek_hnat CONFIG_PACKAGE_kmod-warp; do
+# kmod-nft-offload 是 firewall4 包级硬依赖（+kmod-nft-offload，#88 实测写 =n
+# 后 defconfig 回选 =y），三者包层面都关不掉、强关等于关驱动/防火墙；
+# B阶段靠 uci-defaults 运行时禁用（下方验 fastpath/flow_offloading 内容）。
+for s in CONFIG_PACKAGE_kmod-mediatek_hnat CONFIG_PACKAGE_kmod-warp \
+         CONFIG_PACKAGE_kmod-nft-offload; do
   echo "B-CHECK 依赖件 $s 实际=$(cfg $s)（允许 =y，运行时禁用）"
 done
 # 其余加速件必须关
 for s in CONFIG_PACKAGE_luci-app-turboacc-mtk CONFIG_PACKAGE_kmod-natflow \
-         CONFIG_PACKAGE_kmod-shortcut-fe CONFIG_PACKAGE_kmod-fwx \
-         CONFIG_PACKAGE_kmod-nft-offload; do
+         CONFIG_PACKAGE_kmod-shortcut-fe CONFIG_PACKAGE_kmod-fwx; do
   [ "$(cfg $s)" = "$s=y" ] && bad "$s 仍 =y（B阶段必须关）" || ok "$s 未选中 ($(cfg $s))"
 done
 grep -qiE '^CONFIG_PACKAGE_kmod-.*wed.*=y' .config && bad "WED 相关包仍选中: $(grep -iE '^CONFIG_PACKAGE_kmod-.*wed.*=y' .config)" || ok "WED 未选中"
@@ -68,6 +70,10 @@ fi
 [ -x files/etc/uci-defaults/96-b-stage-no-accel ] && ok "防加速 uci-defaults 已注入" || bad "防加速 uci-defaults 未注入"
 grep -q "fastpath='disabled'" files/etc/uci-defaults/96-b-stage-no-accel 2>/dev/null \
   && ok "运行时禁用 fastpath=disabled 已写入" || bad "运行时禁用 fastpath 未写入"
+grep -q "flow_offloading='0'" files/etc/uci-defaults/96-b-stage-no-accel 2>/dev/null \
+  && grep -q "flow_offloading_hw='0'" files/etc/uci-defaults/96-b-stage-no-accel 2>/dev/null \
+  && ok "运行时禁用 flow_offloading=0/flow_offloading_hw=0 已写入" \
+  || bad "运行时禁用 flow_offloading 未写入"
 
 if [ "$MODE" = post ]; then
   ROOT=$(find build_dir -maxdepth 3 -type d -name 'root-*' 2>/dev/null | head -1)
@@ -100,6 +106,11 @@ if [ "$MODE" = post ]; then
     [ -z "$en" ] && ok "rootfs 无启用 HNAT 的首次启动引用" || bad "rootfs 首次启动脚本启用 HNAT: $en"
     grep -q "fastpath='disabled'" "$ROOT/etc/uci-defaults/96-b-stage-no-accel" 2>/dev/null \
       && ok "rootfs 含 fastpath=disabled 禁用脚本" || bad "rootfs 缺 fastpath=disabled 禁用脚本"
+    grep -q "flow_offloading='0'" "$ROOT/etc/uci-defaults/96-b-stage-no-accel" 2>/dev/null \
+      && grep -q "flow_offloading_hw='0'" "$ROOT/etc/uci-defaults/96-b-stage-no-accel" 2>/dev/null \
+      && ok "rootfs 含 flow_offloading=0 禁用脚本" || bad "rootfs 缺 flow_offloading=0 禁用脚本"
+    en2=$(grep -rlE "flow_offloading(_hw)?=.?1" "$ROOT/etc/uci-defaults/" 2>/dev/null | grep -v '96-b-stage-no-accel' || true)
+    [ -z "$en2" ] && ok "rootfs 无启用 flow_offloading 的首次启动引用" || bad "rootfs 首次启动脚本启用 flow_offloading: $en2"
     [ -x "$ROOT/usr/sbin/wr30u-diag" ] && ok "rootfs 含 wr30u-diag" || bad "rootfs 缺 wr30u-diag"
   fi
   MAN=$(find bin/targets -name '*.manifest' ! -name Packages.manifest ! -path '*/packages/*' | head -1)
@@ -107,7 +118,7 @@ if [ "$MODE" = post ]; then
   for p in kmod-mt_wifi kmod-conninfra switch datconf wifi-dats; do
     grep -q "^$p - " "$MAN" && ok "manifest 含 $p" || bad "manifest 缺 $p"
   done
-  for p in kmod-mediatek_hnat kmod-warp; do
+  for p in kmod-mediatek_hnat kmod-warp kmod-nft-offload; do
     grep -q "^$p - " "$MAN" && echo "B-CHECK manifest 依赖件 $p 存在（允许，运行时禁用）" || echo "B-CHECK manifest 无 $p"
   done
   for p in luci-app-turboacc-mtk kmod-natflow; do

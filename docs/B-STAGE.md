@@ -13,6 +13,10 @@ ImmortalWrt 25.12 Closed / WR30U / stock；保留 mt_wifi+conninfra+用户态依
 Ethernet/Switch/DSA/镜像规则；关闭 HNAT/WARP/WED/TurboACC/natflow/fwx/shortcut-fe。
 触发：target=immortalwrt-25.12-closed，with_accel=false（建议 nikki/adblock 同关），
 new_release_tag 指定测试标签（prerelease，非正式 Release）。
+注：HNAT/WARP（mt_wifi 硬依赖）与 kmod-nft-offload（firewall4 硬依赖，
+#88 实测写 =n 后 defconfig 回选 =y）包层面关不掉、模块必在 rootfs；
+B 阶段靠 uci-defaults 运行时禁用（turboacc fastpath=disabled、
+firewall flow_offloading=0/flow_offloading_hw=0），检查门禁按此口径放行。
 
 ## 开源基线对照
 以 FanchmWrt Open（真机正常）网络相关 config 对照：设备符号、dnsmasq/netifd
